@@ -15,10 +15,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build VPK
+      - name: Install and Build
         run: |
           export VITASDK=/usr/local/vitasdk
           export PATH=$VITASDK/bin:$PATH
+          
+          vdpm vitaShaRK || true
+          
+          SHARK_LIB=$(find /usr/local/vitasdk -iname "*shark*" -name "*.a" | head -n 1)
+          if [ -n "$SHARK_LIB" ]; then
+              ln -sf "$SHARK_LIB" /usr/local/vitasdk/arm-vita-eabi/lib/libshark.a
+          fi
+          
           chmod +x build.sh
           ./build.sh
 
