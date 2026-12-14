@@ -21,6 +21,7 @@ target_link_libraries(${PROJECT_NAME}
     SceKernelThreadMgr_stub
     SceProcessmgr_stub
     mathneon
+    stdc++
     m
 )
 
