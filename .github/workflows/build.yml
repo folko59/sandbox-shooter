@@ -19,17 +19,7 @@ jobs:
         run: |
           export VITASDK=/usr/local/vitasdk
           export PATH=$VITASDK/bin:$PATH
-          
-          # Устанавливаем компилятор шейдеров
           vdpm vitaShaRK || true
-          
-          # Переходим в папку библиотек и создаем симлинк
-          cd $VITASDK/arm-vita-eabi/lib
-          if [ -f libvitaShaRK.a ]; then ln -sf libvitaShaRK.a libshark.a; fi
-          if [ -f libSceDmacmgr_stub.a ]; then ln -sf libSceDmacmgr_stub.a libSceDmacmem_stub.a; fi
-          
-          # Возвращаемся в проект и собираем
-          cd $GITHUB_WORKSPACE
           chmod +x build.sh
           ./build.sh
 
