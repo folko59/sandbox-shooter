@@ -11,7 +11,6 @@ add_executable(${PROJECT_NAME} src/main.c)
 
 target_link_libraries(${PROJECT_NAME}
     vitaGL
-    shark
     SceDisplay_stub
     SceGxm_stub
     SceSysmem_stub
@@ -22,8 +21,6 @@ target_link_libraries(${PROJECT_NAME}
     SceKernelThreadMgr_stub
     SceProcessmgr_stub
     SceShaccCg_stub
-    SceDmacmgr_stub
-    SceKernelDmacMgr_stub
     mathneon
     stdc++
     m
