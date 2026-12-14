@@ -15,23 +15,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Dependencies
+      - name: Install and Build
         run: |
           export VITASDK=/usr/local/vitasdk
           export PATH=$VITASDK/bin:$PATH
+          
           # Устанавливаем компилятор шейдеров
           vdpm vitaShaRK || true
+          
+          # Переходим в папку библиотек и создаем симлинк
           cd $VITASDK/arm-vita-eabi/lib
-          # Делаем симлинки, чтобы линкер нашел нужные имена
           if [ -f libvitaShaRK.a ]; then ln -sf libvitaShaRK.a libshark.a; fi
-          # Выводим список DMA-библиотек для проверки
-          echo "=== DMA Libraries ==="
-          ls -la libSceDmac* || true
-
-      - name: Build VPK
-        run: |
-          export VITASDK=/usr/local/vitasdk
-          export PATH=$VITASDK/bin:$PATH
+          if [ -f libSceDmacmgr_stub.a ]; then ln -sf libSceDmacmgr_stub.a libSceDmacmem_stub.a; fi
+          
+          # Возвращаемся в проект и собираем
+          cd $GITHUB_WORKSPACE
           chmod +x build.sh
           ./build.sh
 
