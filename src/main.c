@@ -10,7 +10,9 @@
 #include <psp2/audioout.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
-
+// Заглушки для отсутствующей библиотеки SceShaccCgExt_stub
+int sceShaccCgExtEnableExtensions(void) { return 0; }
+int sceShaccCgExtDisableExtensions(void) { return 0; }
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
 #endif
