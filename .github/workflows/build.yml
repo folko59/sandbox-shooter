@@ -15,6 +15,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install vitaShaRK
+        run: |
+          export VITASDK=/usr/local/vitasdk
+          export PATH=$VITASDK/bin:$PATH
+          vdpm vitaShaRK
+
       - name: Build VPK
         run: |
           export VITASDK=/usr/local/vitasdk
