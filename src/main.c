@@ -1,5 +1,5 @@
 // ============================================================
-//  SANDBOX SHOOTER TRUE 3D v3.14 — Fixed SwapBuffers (GL_TRUE)
+//  SANDBOX SHOOTER TRUE 3D v3.15 — Memory & Stack Fix
 // ============================================================
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,6 +10,9 @@
 #include <psp2/audioout.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
+
+// Увеличиваем стек главного потока до 4 МБ (критически важно для vitaGL)
+unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 
 // Заглушки для успешной сборки (библиотеки SceShaccCgExt нет в SDK)
 int sceShaccCgExtEnableExtensions(void) { return 0; }
@@ -26,6 +29,10 @@ int sceShaccCgExtDisableExtensions(void) { return 0; }
 #define MAX_ENEMIES 10
 #define NUM_VOICES  16
 #define SAMPLE_RATE 44100
+
+// Уменьшаем лимиты для экономии памяти (если модель не влезет — увеличьте)
+#define MAX_VERTS 3000
+#define MAX_FACES 3000
 
 // ---------------- карты уровней (24x24) ----------------
 static const char *g_maps[3][MAP_H] = {
@@ -120,8 +127,6 @@ static int audioThread(SceSize argc, void *argv){
     return sceKernelExitDeleteThread(0);
 }
 
-#define MAX_VERTS 5000
-#define MAX_FACES 5000
 typedef struct { float v[MAX_VERTS][3]; int f[MAX_FACES][3]; int num_v, num_f; } Model3D;
 Model3D g_gunModel;
 
@@ -449,8 +454,10 @@ static void drawUI(void) {
 int main(void){
     srand((unsigned)sceKernelGetProcessTimeWide());
     
-    // Инициализация 8 МБ VRAM
-    vglInit(0x800000);
+    // Выделяем 16 МБ VRAM (увеличенный буфер для стабильности)
+    vglInit(0x1000000);
+    vglUseExtraMem(GL_TRUE); // Разрешаем использовать дополнительную память
+    
     glViewport(0, 0, SCREEN_W, SCREEN_H);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
 
@@ -472,7 +479,7 @@ int main(void){
         render3D();
         drawUI();
         
-        // КРИТИЧЕСКИ ВАЖНО: GL_TRUE предотвращает вылет C2-12828-1
+        // Синхронная отрисовка с флагом TRUE
         vglSwapBuffers(GL_TRUE); 
     }
     return 0;
