@@ -15,28 +15,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install and Build
+      - name: Build VPK
         run: |
           export VITASDK=/usr/local/vitasdk
           export PATH=$VITASDK/bin:$PATH
-          
-          # Устанавливаем компилятор шейдеров
-          vdpm vitaShaRK || true
-          
-          # Ищем ВСЕ файлы, связанные с shark, и выводим их
-          echo "=== Поиск библиотек shark ==="
-          find /usr/local/vitasdk -iname "*shark*" -type f
-          
-          # Если нашли библиотеку (любую с shark в имени), создаем симлинк
-          SHARK_LIB=$(find /usr/local/vitasdk -iname "*shark*" -name "*.a" | head -n 1)
-          if [ -n "$SHARK_LIB" ]; then
-              echo "Найдена библиотека: $SHARK_LIB"
-              ln -sf "$SHARK_LIB" /usr/local/vitasdk/arm-vita-eabi/lib/libshark.a
-          else
-              echo "Библиотека shark не найдена!"
-          fi
-          
-          # Собираем игру
           chmod +x build.sh
           ./build.sh
 
