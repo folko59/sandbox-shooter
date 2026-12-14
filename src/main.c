@@ -1,16 +1,17 @@
 // ============================================================
-//  SANDBOX SHOOTER TRUE 3D v3.12 — Fixed vitaGL init
+//  SANDBOX SHOOTER TRUE 3D v3.13 — VITA_NO_SHARK Edition
 // ============================================================
+#define VITA_NO_SHARK // Отключаем компилятор шейдеров (используем встроенные)
+#include <vitaGL.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#include <vitaGL.h>
 #include <psp2/ctrl.h>
 #include <psp2/audioout.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
-#include <psp2/display.h>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
@@ -23,10 +24,6 @@
 #define MAX_ENEMIES 10
 #define NUM_VOICES  16
 #define SAMPLE_RATE 44100
-
-// Заглушки для отсутствующей библиотеки (нужны для vitaShaRK)
-int sceShaccCgExtEnableExtensions(void) { return 0; }
-int sceShaccCgExtDisableExtensions(void) { return 0; }
 
 // ---------------- карты уровней (24x24) ----------------
 static const char *g_maps[3][MAP_H] = {
@@ -49,7 +46,6 @@ typedef struct {
 
 static Enemy g_enemies[MAX_ENEMIES];
 
-// ---------------- состояние игрока ----------------
 static float g_px = 2.5f, g_py = 2.5f;
 static float g_ang = 0.0f;
 static float g_hp = 100.0f;
@@ -81,7 +77,6 @@ static const Weapon g_weapons[3] = {
 
 static SceCtrlData g_pad;
 
-// ---------------- звук ----------------
 typedef struct {
     volatile int active; volatile float amp, decay, freq, freqDelta, phase; volatile int noise; volatile unsigned rng;
 } Voice;
@@ -123,7 +118,6 @@ static int audioThread(SceSize argc, void *argv){
     return sceKernelExitDeleteThread(0);
 }
 
-// ---------------- 3D Модели и OBJ Парсер ----------------
 #define MAX_VERTS 5000
 #define MAX_FACES 5000
 typedef struct { float v[MAX_VERTS][3]; int f[MAX_FACES][3]; int num_v, num_f; } Model3D;
@@ -184,7 +178,6 @@ void drawProceduralAK47() {
     glPopMatrix();
 }
 
-// ---------------- Рендер Мира ----------------
 static void drawWalls() {
     glBegin(GL_QUADS);
     for (int y = 0; y < MAP_H; y++) {
@@ -206,7 +199,6 @@ static void drawWalls() {
     glEnd();
 }
 
-// ---------------- Логика ----------------
 static int isWall(int mx, int my){
     if (mx < 0 || my < 0 || mx >= MAP_W || my >= MAP_H) return 1;
     return g_map[my][mx] != 0;
@@ -341,7 +333,6 @@ static void update(float dt){
     g_prevButtons = g_pad.buttons;
 }
 
-// ---------------- Главный Рендер (OpenGL 3D) ----------------
 static void render3D(void) {
     glClearColor(0.15f, 0.2f, 0.3f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -424,7 +415,6 @@ static void render3D(void) {
     }
 }
 
-// ---------------- 2D UI ----------------
 static void drawUI(void) {
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
@@ -457,8 +447,8 @@ static void drawUI(void) {
 int main(void){
     srand((unsigned)sceKernelGetProcessTimeWide());
     
-    // Выделяем 16 МБ VRAM для vitaGL (было 8 МБ)
-    vglInit(0x1000000);
+    // Выделяем 8 МБ VRAM (стандартный безопасный размер для vitaGL)
+    vglInit(0x800000);
     glViewport(0, 0, SCREEN_W, SCREEN_H);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
 
@@ -480,8 +470,7 @@ int main(void){
         render3D();
         drawUI();
         
-        // ИСПРАВЛЕНО: GL_TRUE вместо GL_FALSE!
-        vglSwapBuffers(GL_TRUE); 
+        vglSwapBuffers(GL_TRUE); // Синхронная отрисовка
     }
     return 0;
 }
