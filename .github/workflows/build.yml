@@ -1,0 +1,41 @@
+name: Build VPK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git wget
+
+      - name: Install VitaSDK (vdpm)
+        run: |
+          git clone --depth=1 https://github.com/vitasdk/vdpm.git /tmp/vdpm
+          cd /tmp/vdpm
+          sudo ./bootstrap-vitasdk.sh
+          sudo ./install-all.sh
+          echo "/usr/local/vitasdk/bin" >> $GITHUB_PATH
+
+      - name: Build VPK
+        env:
+          VITASDK: /usr/local/vitasdk
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Upload VPK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SandboxShooter-vpk
+          path: build/SandboxShooter.vpk
+          if-no-files-found: error
