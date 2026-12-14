@@ -18,12 +18,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential cmake git wget
 
-      - name: Install VitaSDK (vdpm)
+            - name: Install VitaSDK
         run: |
           git clone --depth=1 https://github.com/vitasdk/vdpm.git /tmp/vdpm
           cd /tmp/vdpm
           sudo ./bootstrap-vitasdk.sh
-          sudo ./install-all.sh
+          sudo chown -R $USER:$USER /usr/local/vitasdk
+          export VITASDK=/usr/local/vitasdk
+          export PATH=$VITASDK/bin:$PATH
+          ./install-all.sh
+          echo "VITASDK=/usr/local/vitasdk" >> $GITHUB_ENV
           echo "/usr/local/vitasdk/bin" >> $GITHUB_PATH
 
       - name: Build VPK
