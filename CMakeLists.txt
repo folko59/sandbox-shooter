@@ -22,7 +22,7 @@ target_link_libraries(${PROJECT_NAME}
     SceKernelThreadMgr_stub
     SceProcessmgr_stub
     SceShaccCg_stub
-    SceDmacmem_stub
+    SceDmacmgr_stub
     SceKernelDmacMgr_stub
     mathneon
     stdc++
