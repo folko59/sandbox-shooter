@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.5)
-project(SandboxShooter C)
+project(SandboxShooterV2 C)
 
-set(VITA_APP_NAME "Sandbox Shooter 3D")
-set(VITA_TITLEID  "SAND00001")
-set(VITA_VERSION  "01.10")
+set(VITA_APP_NAME "Sandbox Shooter V2")
+set(VITA_TITLEID  "SAND00002")
+set(VITA_VERSION  "02.00")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -std=gnu11")
 
