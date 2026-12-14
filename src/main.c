@@ -1,5 +1,5 @@
 // ============================================================
-//  SANDBOX SHOOTER TRUE 3D v3.16 — Debug Logging Edition
+//  SANDBOX SHOOTER TRUE 3D v3.17 — No Lighting Edition
 // ============================================================
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +15,6 @@
 // Увеличиваем стек главного потока до 4 МБ
 unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 
-// Логирование для отладки
 void log_step(const char *msg) {
     SceUID fd = sceIoOpen("ux0:data/log.txt", SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777);
     if (fd >= 0) {
@@ -279,32 +278,49 @@ static void update(float dt){
 }
 
 static void render3D(void) {
-    glClearColor(0.15f, 0.2f, 0.3f, 1.0f); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glEnable(GL_DEPTH_TEST); glEnable(GL_CULL_FACE);
+    log_step("R1. Clear Screen");
+    glClearColor(0.15f, 0.2f, 0.3f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    log_step("R2. Setup 3D Matrices");
+    glEnable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE); // Отключаем отсечение граней на всякий случай
+    // Освещение полностью выключено, чтобы не грузить шейдеры!
+    glDisable(GL_LIGHTING); 
+
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glFrustum(-1.0f, 1.0f, -0.5f, 0.5f, 0.5f, 100.0f);
-    glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glRotatef(g_ang * 180.0f / M_PI + 90.0f, 0.0f, 1.0f, 0.0f); glTranslatef(-g_px, -0.5f, -g_py);
-    glEnable(GL_LIGHTING); glEnable(GL_LIGHT0);
-    GLfloat light_pos[] = { 0.5f, 1.0f, 0.5f, 0.0f }; glLightfv(GL_LIGHT0, GL_POSITION, light_pos);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    glRotatef(g_ang * 180.0f / M_PI + 90.0f, 0.0f, 1.0f, 0.0f);
+    glTranslatef(-g_px, -0.5f, -g_py);
+
+    log_step("R3. Draw Walls");
     drawWalls();
-    glDisable(GL_LIGHTING);
+
+    log_step("R4. Draw Enemies");
     for (int i = 0; i < MAX_ENEMIES; i++) {
         if (!g_enemies[i].alive) continue;
         glPushMatrix(); glTranslatef(g_enemies[i].x, 0.3f, g_enemies[i].y);
         if (g_enemies[i].los) glColor3f(1.0f, 0.0f, 0.0f); else glColor3f(0.5f, 0.1f, 0.1f);
-        glBegin(GL_QUADS); glVertex3f(-0.3f, -0.3f, 0.0f); glVertex3f(0.3f, -0.3f, 0.0f); glVertex3f(0.3f,  0.3f, 0.0f); glVertex3f(-0.3f,  0.3f, 0.0f); glEnd(); glPopMatrix();
+        glBegin(GL_QUADS); glVertex3f(-0.3f, -0.3f, 0.0f); glVertex3f(0.3f, -0.3f, 0.0f); glVertex3f(0.3f, 0.3f, 0.0f); glVertex3f(-0.3f, 0.3f, 0.0f); glEnd();
+        glPopMatrix();
     }
-    glClear(GL_DEPTH_BUFFER_BIT); glMatrixMode(GL_PROJECTION); glLoadIdentity(); glFrustum(-1.0f, 1.0f, -0.5f, 0.5f, 0.1f, 10.0f); glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+
+    log_step("R5. Draw Weapon");
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glMatrixMode(GL_PROJECTION); glLoadIdentity(); glFrustum(-1.0f, 1.0f, -0.5f, 0.5f, 0.1f, 10.0f);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    
     float bobX = sinf(g_gunBob) * 0.05f, bobY = cosf(g_gunBob * 2.0f) * 0.05f, rY = g_recoil * 0.1f;
     if (g_reloading) bobY -= 0.5f;
     glTranslatef(0.4f + bobX, -0.4f + bobY + rY, -1.0f); glRotatef(180.0f, 0.0f, 1.0f, 0.0f);
-    glEnable(GL_LIGHTING);
+
     if (g_gunModel.num_f > 0) {
+        glColor3f(0.8f, 0.8f, 0.8f); // Серый цвет для OBJ модели
         glBegin(GL_TRIANGLES);
         for (int i = 0; i < g_gunModel.num_f; i++) {
-            float *v1 = g_gunModel.v[g_gunModel.f[i][0]], *v2 = g_gunModel.v[g_gunModel.f[i][1]], *v3 = g_gunModel.v[g_gunModel.f[i][2]];
-            float nx = (v2[1]-v1[1])*(v3[2]-v1[2]) - (v2[2]-v1[2])*(v3[1]-v1[1]), ny = (v2[2]-v1[2])*(v3[0]-v1[0]) - (v2[0]-v1[0])*(v3[2]-v1[2]), nz = (v2[0]-v1[0])*(v3[1]-v1[1]) - (v2[1]-v1[1])*(v3[0]-v1[0]);
-            float len = sqrtf(nx*nx + ny*ny + nz*nz); if (len>0){ nx/=len; ny/=len; nz/=len; }
-            glNormal3f(nx, ny, nz); glVertex3fv(v1); glVertex3fv(v2); glVertex3fv(v3);
+            glVertex3fv(g_gunModel.v[g_gunModel.f[i][0]]); 
+            glVertex3fv(g_gunModel.v[g_gunModel.f[i][1]]); 
+            glVertex3fv(g_gunModel.v[g_gunModel.f[i][2]]);
         }
         glEnd();
     } else {
@@ -312,11 +328,12 @@ static void render3D(void) {
         else if (g_weapon == 0) drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.08f, 0.1f, 0.2f, 0.2f, 0.2f);
         else drawBox(0.0f, 0.0f, 0.0f, 0.04f, 0.04f, 0.25f, 0.3f, 0.15f, 0.05f);
     }
+    log_step("R6. Render done");
 }
 
 static void drawUI(void) {
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, SCREEN_W, SCREEN_H, 0, -1, 1);
-    glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_DEPTH_TEST); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_DEPTH_TEST);
     glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     glBegin(GL_QUADS);
     glVertex2f(SCREEN_W/2 - 12, SCREEN_H/2 - 1); glVertex2f(SCREEN_W/2 + 12, SCREEN_H/2 - 1); glVertex2f(SCREEN_W/2 + 12, SCREEN_H/2 + 1); glVertex2f(SCREEN_W/2 - 12, SCREEN_H/2 + 1);
@@ -330,29 +347,23 @@ static void drawUI(void) {
 
 int main(void){
     log_step("--- GAME START ---");
-    sceIoRemove("ux0:data/log.txt"); // Очищаем лог при запуске
-    log_step("1. Log initialized");
+    sceIoRemove("ux0:data/log.txt"); 
+    log_step("1. Log init");
     
     srand((unsigned)sceKernelGetProcessTimeWide());
-    
-    log_step("2. Calling vglInit");
-    vglInit(0x800000); // 8MB безопаснее, чем 16MB
-    log_step("3. vglInit finished");
-    
+    vglInit(0x800000); 
     glViewport(0, 0, SCREEN_W, SCREEN_H);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
 
-    log_step("4. Loading assets");
     loadOBJ("ux0:data/ak47.obj", &g_gunModel);
     loadLevel();
-    log_step("5. Assets loaded");
+    log_step("2. Assets loaded");
 
     SceUID th = sceKernelCreateThread("audio", audioThread, 0x10000100, 0x10000, 0, 0, NULL);
     if (th >= 0) sceKernelStartThread(th, 0, NULL);
-    log_step("6. Audio thread started");
 
     uint64_t last = sceKernelGetProcessTimeWide();
-    log_step("7. Entering main loop");
+    log_step("3. Enter main loop");
     
     int frame_count = 0;
     while (1){
@@ -361,19 +372,13 @@ int main(void){
         if (dt > 0.05f) dt = 0.05f;
         last = now;
 
-        if (frame_count == 0) log_step("8. Loop iter 0 - Updating");
         update(dt);
-        
-        if (frame_count == 0) log_step("9. Loop iter 0 - Rendering 3D");
         render3D();
-        
-        if (frame_count == 0) log_step("10. Loop iter 0 - Drawing UI");
         drawUI();
         
-        if (frame_count == 0) log_step("11. Loop iter 0 - Swapping Buffers");
         vglSwapBuffers(GL_TRUE); 
         
-        if (frame_count == 0) log_step("12. Loop iter 0 - Success!");
+        if (frame_count == 0) log_step("4. Loop iter 0 SUCCESS!");
         frame_count++;
     }
     return 0;
