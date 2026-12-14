@@ -19,10 +19,11 @@ jobs:
         run: |
           export VITASDK=/usr/local/vitasdk
           export PATH=$VITASDK/bin:$PATH
-          vdpm vitaShaRK
-          # Создаем ссылку, если vdpm установил библиотеку под другим именем
+          vdpm vitaShaRK || true
           cd $VITASDK/arm-vita-eabi/lib
           if [ -f libvitaShaRK.a ]; then ln -sf libvitaShaRK.a libshark.a; fi
+          # Создаём симлинки для DMA-библиотек, если они называются иначе
+          if [ -f libSceDmacmem_stub.a ]; then ln -sf libSceDmacmem_stub.a libSceDmacmgr_stub.a; fi
           if [ -f libSceDmacmgr_stub.a ]; then ln -sf libSceDmacmgr_stub.a libSceDmacmem_stub.a; fi
 
       - name: Build VPK
