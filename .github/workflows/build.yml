@@ -26,7 +26,7 @@ jobs:
           sudo chown -R $USER:$USER /usr/local/vitasdk
           export VITASDK=/usr/local/vitasdk
           export PATH=$VITASDK/bin:$PATH
-          ./install-vita2d.sh
+          vdpm vita2d
           echo "VITASDK=/usr/local/vitasdk" >> $GITHUB_ENV
           echo "/usr/local/vitasdk/bin" >> $GITHUB_PATH
 
