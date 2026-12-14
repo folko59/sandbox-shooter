@@ -15,7 +15,6 @@ target_link_libraries(${PROJECT_NAME}
     SceShaccCg_stub
     SceDmacmgr_stub
     SceKernelDmacMgr_stub
-    SceDmac_stub
     SceDisplay_stub
     SceGxm_stub
     SceSysmem_stub
