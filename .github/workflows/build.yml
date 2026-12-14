@@ -22,9 +22,9 @@ jobs:
           chmod +x build.sh
           ./build.sh
 
-      - name: Upload VPK
+            - name: Upload VPK
         uses: actions/upload-artifact@v4
         with:
-          name: SandboxShooter-vpk
-          path: build/SandboxShooter.vpk
+          name: SandboxShooterV2-vpk
+          path: build/SandboxShooterV2.vpk
           if-no-files-found: error
