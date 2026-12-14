@@ -1,5 +1,5 @@
 // ============================================================
-//  SANDBOX SHOOTER TRUE 3D v3.11 — Fixed UI Rendering
+//  SANDBOX SHOOTER TRUE 3D v3.12 — Fixed vitaGL init
 // ============================================================
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,9 +10,8 @@
 #include <psp2/audioout.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
-// Заглушки для отсутствующей библиотеки SceShaccCgExt_stub
-int sceShaccCgExtEnableExtensions(void) { return 0; }
-int sceShaccCgExtDisableExtensions(void) { return 0; }
+#include <psp2/display.h>
+
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
 #endif
@@ -24,6 +23,10 @@ int sceShaccCgExtDisableExtensions(void) { return 0; }
 #define MAX_ENEMIES 10
 #define NUM_VOICES  16
 #define SAMPLE_RATE 44100
+
+// Заглушки для отсутствующей библиотеки (нужны для vitaShaRK)
+int sceShaccCgExtEnableExtensions(void) { return 0; }
+int sceShaccCgExtDisableExtensions(void) { return 0; }
 
 // ---------------- карты уровней (24x24) ----------------
 static const char *g_maps[3][MAP_H] = {
@@ -165,21 +168,19 @@ void drawBox(float x, float y, float z, float w, float h, float d, float r, floa
 }
 
 void drawProceduralAK47() {
-    drawBox(0.0f, 0.02f, -0.5f, 0.015f, 0.015f, 0.2f, 0.1f, 0.1f, 0.1f); // Ствол
-    drawBox(0.0f, 0.0f, 0.0f, 0.05f, 0.06f, 0.3f, 0.2f, 0.2f, 0.25f);    // Основа
-    drawBox(0.0f, 0.0f, -0.25f, 0.06f, 0.05f, 0.15f, 0.6f, 0.3f, 0.1f);  // Дерево
-    drawBox(0.0f, -0.05f, 0.35f, 0.04f, 0.05f, 0.2f, 0.6f, 0.3f, 0.1f);  // Приклад
-    
+    drawBox(0.0f, 0.02f, -0.5f, 0.015f, 0.015f, 0.2f, 0.1f, 0.1f, 0.1f);
+    drawBox(0.0f, 0.0f, 0.0f, 0.05f, 0.06f, 0.3f, 0.2f, 0.2f, 0.25f);
+    drawBox(0.0f, 0.0f, -0.25f, 0.06f, 0.05f, 0.15f, 0.6f, 0.3f, 0.1f);
+    drawBox(0.0f, -0.05f, 0.35f, 0.04f, 0.05f, 0.2f, 0.6f, 0.3f, 0.1f);
     glPushMatrix();
     glTranslatef(0.0f, -0.1f, 0.1f);
     glRotatef(-20, 1, 0, 0);
-    drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.08f, 0.03f, 0.6f, 0.3f, 0.1f); // Рукоять
+    drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.08f, 0.03f, 0.6f, 0.3f, 0.1f);
     glPopMatrix();
-    
     glPushMatrix();
     glTranslatef(0.0f, -0.15f, -0.05f);
     glRotatef(15, 1, 0, 0);
-    drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.1f, 0.05f, 0.15f, 0.15f, 0.15f); // Магазин
+    drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.1f, 0.05f, 0.15f, 0.15f, 0.15f);
     glPopMatrix();
 }
 
@@ -376,7 +377,6 @@ static void render3D(void) {
         glPopMatrix();
     }
 
-    // Оружие
     glClear(GL_DEPTH_BUFFER_BIT);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
@@ -424,9 +424,8 @@ static void render3D(void) {
     }
 }
 
-// ---------------- 2D UI (Прицел и Урон) ----------------
+// ---------------- 2D UI ----------------
 static void drawUI(void) {
-    // Переключаем матрицы в 2D режим (Ортографическая проекция)
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     glOrtho(0, SCREEN_W, SCREEN_H, 0, -1, 1);
@@ -434,12 +433,10 @@ static void drawUI(void) {
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
     
-    // Отключаем 3D-эффекты для интерфейса
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_LIGHTING);
     glDisable(GL_CULL_FACE);
 
-    // Прицел
     glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     glBegin(GL_QUADS);
     glVertex2f(SCREEN_W/2 - 12, SCREEN_H/2 - 1); glVertex2f(SCREEN_W/2 + 12, SCREEN_H/2 - 1);
@@ -448,7 +445,6 @@ static void drawUI(void) {
     glVertex2f(SCREEN_W/2 + 1, SCREEN_H/2 + 12); glVertex2f(SCREEN_W/2 - 1, SCREEN_H/2 + 12);
     glEnd();
 
-    // Красная рамка урона
     if (g_hurtFlash > 0) {
         glColor4f(1.0f, 0.0f, 0.0f, g_hurtFlash * 3.0f);
         glBegin(GL_QUADS);
@@ -460,7 +456,9 @@ static void drawUI(void) {
 
 int main(void){
     srand((unsigned)sceKernelGetProcessTimeWide());
-    vglInit(0x800000);
+    
+    // Выделяем 16 МБ VRAM для vitaGL (было 8 МБ)
+    vglInit(0x1000000);
     glViewport(0, 0, SCREEN_W, SCREEN_H);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
 
@@ -479,10 +477,11 @@ int main(void){
 
         update(dt);
         
-        render3D();     // 1. Рисуем 3D мир и оружие
-        drawUI();       // 2. Рисуем 2D прицел поверх
+        render3D();
+        drawUI();
         
-        vglSwapBuffers(GL_FALSE); // 3. Показываем готовый кадр (только ОДИН раз в конце!)
+        // ИСПРАВЛЕНО: GL_TRUE вместо GL_FALSE!
+        vglSwapBuffers(GL_TRUE); 
     }
     return 0;
 }
