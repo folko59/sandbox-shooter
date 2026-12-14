@@ -13,6 +13,7 @@ target_link_libraries(${PROJECT_NAME}
     vitaGL
     shark
     SceShaccCg_stub
+    SceShaccCgExt_stub
     SceKernelDmacMgr_stub
     SceDisplay_stub
     SceGxm_stub
