@@ -1,13 +1,14 @@
 // ============================================================
-//  SANDBOX SHOOTER 3D v1.10 — homebrew шутер-песочница для PS Vita
-//  Рейкастинг + текстуры + звук + 3 вида оружия + 3 уровня
+//  SANDBOX SHOOTER 3D v2.00 — homebrew шутер-песочница для PS Vita
+//  Умный ИИ + 3D оружие + перезарядка + большие уровни (24x24)
 //
 //  Управление:
 //    Левый стик      — движение
 //    Правый стик     — поворот камеры
-//    R               — выстрел
+//    R               — выстрел (автоматический для АК-47)
 //    L               — поворот влево (доп.)
 //    D-Pad <- / ->   — смена оружия
+//    D-Pad Вниз      — перезарядка
 //    Круг            — рывок (dash)
 //    Квадрат         — разрушить стену
 //    Треугольник     — построить стену
@@ -24,78 +25,114 @@
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
 
+#ifndef M_PI
+#define M_PI 3.14159265358979323846f
+#endif
+
 #define SCREEN_W    960
 #define SCREEN_H    544
-#define MAP_W       16
-#define MAP_H       16
+#define MAP_W       24
+#define MAP_H       24
 #define FOV         1.15f
 #define TEX_SIZE    64
-#define MAX_ENEMIES 8
-#define NUM_VOICES  8
+#define MAX_ENEMIES 10
+#define NUM_VOICES  16
 #define SAMPLE_RATE 44100
 
-// ---------------- карты уровней ----------------
-// 0 — пусто, 1..4 — стены (разные текстуры)
-static const int g_maps[3][MAP_H][MAP_W] = {
- { // Уровень 1
-    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,2,2,0,0,3,0,0,4,0,0,2,2,0,1},
-    {1,0,2,0,0,0,3,0,0,4,0,0,0,2,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,1,1,0,0,0,0,1,1,0,0,0,1},
-    {1,0,3,0,1,0,0,0,0,0,0,1,0,3,0,1},
-    {1,0,0,0,0,0,0,0,2,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,0,2,2,2,0,0,0,0,0,1},
-    {1,0,4,0,1,0,0,0,0,0,0,1,0,4,0,1},
-    {1,0,0,0,1,1,0,0,0,0,1,1,0,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,2,0,0,0,4,0,0,3,0,0,0,2,0,1},
-    {1,0,2,2,0,0,4,0,0,3,0,0,2,2,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+// ---------------- карты уровней (24x24) ----------------
+static const char *g_maps[3][MAP_H] = {
+ { // Уровень 1: Комнаты и колонны
+    "111111111111111111111111",
+    "100000000000000000000001",
+    "102200000000000000000201",
+    "102000000000000000000201",
+    "100000000000000000000001",
+    "100000001111000011110001",
+    "100000001000000000010001",
+    "100333001000000000010001",
+    "100300001000000000010001",
+    "100300000000000000000001",
+    "100000000000000000000001",
+    "100000001111000011110001",
+    "100000001000000000010001",
+    "100000000000000000000001",
+    "100000000000000000000001",
+    "100444001000000000010001",
+    "100400001000000000010001",
+    "100400001111000011110001",
+    "100000000000000000000001",
+    "100000000000000000000001",
+    "100000000000000000000001",
+    "102200000000000000000201",
+    "102000000000000000000201",
+    "111111111111111111111111"
  },
- { // Уровень 2
-    {2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2},
-    {2,0,0,0,0,0,0,3,3,0,0,0,0,0,0,2},
-    {2,0,1,1,0,4,0,3,0,0,4,0,1,1,0,2},
-    {2,0,1,0,0,4,0,0,0,0,4,0,0,1,0,2},
-    {2,0,0,0,3,3,0,1,1,0,3,3,0,0,0,2},
-    {2,0,4,0,3,0,0,1,0,0,0,3,0,4,0,2},
-    {2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2},
-    {2,3,3,0,1,1,0,4,0,1,1,0,3,3,0,2},
-    {2,0,0,0,0,0,0,4,0,0,0,0,0,0,0,2},
-    {2,0,4,0,3,0,0,1,1,0,0,3,0,4,0,2},
-    {2,0,0,0,3,3,0,0,0,0,3,3,0,0,0,2},
-    {2,0,1,0,0,4,0,0,0,0,4,0,0,1,0,2},
-    {2,0,1,1,0,4,0,3,3,0,4,0,1,1,0,2},
-    {2,0,0,0,0,0,0,3,0,0,0,0,0,0,0,2},
-    {2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2},
-    {2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2},
+ { // Уровень 2: Лабиринт
+    "222222222222222222222222",
+    "200000000000000000000002",
+    "200111000000000000011102",
+    "200100000000000000000102",
+    "200100000000000000000102",
+    "200000000000000000000002",
+    "200000000000000000000002",
+    "200333000000000000033302",
+    "200300000000000000000302",
+    "200300000000000000000302",
+    "200000000000000000000002",
+    "200000000000000000000002",
+    "200444000000000000044402",
+    "200400000000000000000402",
+    "200400000000000000000402",
+    "200000000000000000000002",
+    "200000000000000000000002",
+    "200111000000000000011102",
+    "200100000000000000000102",
+    "200100000000000000000102",
+    "200000000000000000000002",
+    "200000000000000000000002",
+    "200000000000000000000002",
+    "222222222222222222222222"
  },
- { // Уровень 3
-    {3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3},
-    {3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3},
-    {3,0,1,0,4,0,2,2,2,2,0,4,0,1,0,3},
-    {3,0,0,0,4,0,2,0,0,2,0,4,0,0,0,3},
-    {3,0,2,0,0,0,2,0,0,2,0,0,0,2,0,3},
-    {3,0,2,0,1,1,0,0,0,0,1,1,0,2,0,3},
-    {3,0,0,0,1,0,0,4,4,0,0,1,0,0,0,3},
-    {3,0,4,0,0,0,4,0,0,4,0,0,0,4,0,3},
-    {3,0,4,0,0,0,4,0,0,4,0,0,0,4,0,3},
-    {3,0,0,0,1,0,0,4,4,0,0,1,0,0,0,3},
-    {3,0,2,0,1,1,0,0,0,0,1,1,0,2,0,3},
-    {3,0,2,0,0,0,2,0,0,2,0,0,0,2,0,3},
-    {3,0,0,0,4,0,2,0,0,2,0,4,0,0,0,3},
-    {3,0,1,0,4,0,2,2,2,2,0,4,0,1,0,3},
-    {3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3},
-    {3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3},
- },
+ { // Уровень 3: Открытая арена
+    "333333333333333333333333",
+    "300000000000000000000003",
+    "300000000000000000000003",
+    "300011000000000000110003",
+    "300010000000000000010003",
+    "300010000000000000010003",
+    "300000000000000000000003",
+    "300000000000000000000003",
+    "300022000000000000220003",
+    "300020000000000000020003",
+    "300020000000000000020003",
+    "300000000000000000000003",
+    "300000000000000000000003",
+    "300044000000000000440003",
+    "300040000000000000040003",
+    "300040000000000000040003",
+    "300000000000000000000003",
+    "300000000000000000000003",
+    "300011000000000000110003",
+    "300010000000000000010003",
+    "300010000000000000010003",
+    "300000000000000000000003",
+    "300000000000000000000003",
+    "333333333333333333333333"
+ }
 };
 
 static int g_map[MAP_H][MAP_W];
 
-typedef struct { float x, y; int hp; int alive; } Enemy;
+typedef struct { 
+    float x, y; 
+    int hp; 
+    int alive; 
+    float attackCd;
+    int los; // Line of sight
+    float strafeDir;
+    float strafeTimer;
+} Enemy;
+
 static Enemy g_enemies[MAX_ENEMIES];
 
 // ---------------- состояние игрока ----------------
@@ -108,26 +145,37 @@ static float g_flash = 0.0f;
 static float g_hurtFlash = 0.0f;
 static float g_dashT = 0.0f, g_dashCd = 0.0f;
 static int   g_level = 0;
-static int   g_loop = 0;            // круги после прохождения всех уровней
+static int   g_loop = 0;
 static float g_winTimer = 0.0f;
+
+static int   g_mag[3] = { 12, 30, 8 }; // Патроны в магазинах
+static int   g_reloading = 0;
+static float g_reloadTimer = 0.0f;
+static float g_recoil = 0.0f;          // Отдача 3D оружия
+static float g_gunBob = 0.0f;          // Покачивание
+static int   g_prevButtons = 0;
+
+static vita2d_pgf *g_font;
 
 // ---------------- оружие ----------------
 typedef struct {
     const char *name;
-    float cd;      // перезарядка
+    float cd;        // перезарядка между выстрелами
     int   dmg;
-    int   pellets; // количество дробин
-    float spread;  // разброс
-    float sndDur;  // длительность звука выстрела
+    int   autoFire;
+    int   pellets;   // дробин
+    int   magSize;   // размер магазина
+    float reloadTime;
+    float sndDur;
     float sndAmp;
+    float recoilAmt;
 } Weapon;
 
 static const Weapon g_weapons[3] = {
-    { "PISTOL",  0.28f, 34, 1, 0.0f,   0.12f, 0.60f },
-    { "RIFLE",   0.10f, 12, 1, 0.018f, 0.06f, 0.45f },
-    { "SHOTGUN", 0.80f, 20, 6, 0.10f,  0.30f, 0.85f },
+    { "PISTOL",  0.25f, 35, 0, 1, 12, 1.2f, 0.08f, 0.6f, 4.0f },
+    { "AK-47",   0.09f, 22, 1, 1, 30, 2.0f, 0.06f, 0.5f, 2.0f },
+    { "SHOTGUN", 0.80f, 20, 0, 6, 8,  2.5f, 0.20f, 0.8f, 10.0f }
 };
-static const unsigned g_weaponCol[3] = {0,0,0}; // заполняется в init (нужны RGBA8)
 
 static SceCtrlData g_pad;
 
@@ -146,7 +194,6 @@ typedef struct {
 static Voice g_voices[NUM_VOICES];
 static volatile int g_audioRunning = 1;
 
-// freq=0 и noise=1 -> белый шум; sweepTo — конечная частота (0 = без скольжения)
 static void triggerSound(float freq, float dur, int noise, float sweepTo, float amp){
     for (int i = 0; i < NUM_VOICES; i++){
         Voice *v = &g_voices[i];
@@ -204,8 +251,8 @@ static int audioThread(SceSize argc, void *argv){
 }
 
 // ---------------- текстуры ----------------
-static vita2d_texture *g_tex[4];        // обычные
-static vita2d_texture *g_texDark[4];    // затенённые (боковые стороны)
+static vita2d_texture *g_tex[4];
+static vita2d_texture *g_texDark[4];
 static unsigned g_lcg = 12345;
 static unsigned lcg(void){ g_lcg = g_lcg * 1664525u + 1013904223u; return g_lcg >> 16; }
 
@@ -222,7 +269,6 @@ static vita2d_texture *makeTex(const uint32_t *pix, float shade){
     return t;
 }
 
-// type: 0 кирпич, 1 камень, 2 техно-панель, 3 дерево
 static void genTexture(int type, uint32_t *pix){
     for (int y = 0; y < TEX_SIZE; y++){
         for (int x = 0; x < TEX_SIZE; x++){
@@ -244,7 +290,7 @@ static void genTexture(int type, uint32_t *pix){
                     c = RGBA8(55 + n/3, 68 + n/3, 92 + n/3, 255);
                     if (y == 31 || y == 32) c = RGBA8(120, 140, 170, 255);
                     if ((x % 16 < 2) && (y % 16 < 2)) c = RGBA8(160, 175, 200, 255);
-                    if ((x/8 + y/8) % 7 == 0) c = RGBA8(90, 200, 220, 255); // светодиоды
+                    if ((x/8 + y/8) % 7 == 0) c = RGBA8(90, 200, 220, 255);
                     break; }
                 default: { // дерево
                     int plank = x / 16;
@@ -330,14 +376,17 @@ static int cellFreeForSpawn(int mx, int my){
 static void loadLevel(void){
     for (int y = 0; y < MAP_H; y++)
         for (int x = 0; x < MAP_W; x++)
-            g_map[y][x] = g_maps[g_level][y][x];
+            g_map[y][x] = g_maps[g_level][y][x] - '0';
 
     g_px = 1.5f; g_py = 1.5f; g_ang = 0.0f;
     g_hp = 100.0f;
     g_winTimer = 0.0f;
+    g_reloading = 0;
     for (int i = 0; i < MAX_ENEMIES; i++) g_enemies[i].alive = 0;
 
-    int count = 3 + g_level;   // 3 / 4 / 5 врагов
+    int count = 4 + g_level * 2 + g_loop * 2; 
+    if (count > MAX_ENEMIES) count = MAX_ENEMIES;
+    
     int placed = 0, guard = 0;
     while (placed < count && guard++ < 500){
         int mx = 1 + rand() % (MAP_W - 2);
@@ -347,6 +396,10 @@ static void loadLevel(void){
         g_enemies[placed].y = my + 0.5f;
         g_enemies[placed].hp = 100;
         g_enemies[placed].alive = 1;
+        g_enemies[placed].attackCd = 1.0f + (rand()%100)/100.0f;
+        g_enemies[placed].strafeTimer = 0;
+        g_enemies[placed].strafeDir = 1.0f;
+        g_enemies[placed].los = 0;
         placed++;
     }
 }
@@ -411,21 +464,45 @@ static int hitscan(float ang, int dmg){
     return best;
 }
 
-static void shoot(void){
-    if (g_shootCd > 0.0f) return;
-    const Weapon *w = &g_weapons[g_weapon];
-    g_shootCd = w->cd;
-    g_flash = (g_weapon == 2) ? 0.12f : 0.07f;
-    triggerSound(0.0f, w->sndDur, 1, 0.0f, w->sndAmp);
-    if (g_weapon == 2) triggerSound(140.0f, 0.28f, 0, 55.0f, 0.55f); // низкий «бум» дробовика
+static void reload(void){
+    if (g_reloading || g_mag[g_weapon] == g_weapons[g_weapon].magSize) return;
+    g_reloading = 1;
+    g_reloadTimer = g_weapons[g_weapon].reloadTime;
+    triggerSound(800.0f, 0.1f, 0, 600.0f, 0.3f);
+}
 
-    int anyHit = 0;
-    for (int p = 0; p < w->pellets; p++){
-        float a = g_ang;
-        if (w->spread > 0) a += ((rand() % 2000) / 1000.0f - 1.0f) * w->spread;
-        if (hitscan(a, w->dmg) >= 0) anyHit = 1;
+static void shoot(void){
+    if (g_shootCd > 0.0f || g_reloading) return;
+    const Weapon *w = &g_weapons[g_weapon];
+
+    if (g_mag[g_weapon] <= 0) {
+        triggerSound(1200.0f, 0.05f, 0, 0.0f, 0.3f);
+        reload();
+        return;
     }
-    (void)anyHit;
+
+    g_mag[g_weapon]--;
+    g_shootCd = w->cd;
+    g_flash = (g_weapon == 1) ? 0.05f : 0.08f;
+    g_recoil = w->recoilAmt;
+
+    if (g_weapon == 1) {
+        triggerSound(0.0f, w->sndDur, 1, 0.0f, w->sndAmp);
+        triggerSound(180.0f, 0.1f, 0, 80.0f, 0.4f);
+    } else {
+        triggerSound(0.0f, w->sndDur, 1, 0.0f, w->sndAmp);
+    }
+
+    for (int p = 0; p < w->pellets; p++){
+        float spread = (w->pellets > 1) ? 0.1f : 0.02f;
+        if (g_weapon == 1 && g_mag[g_weapon] < 10) spread = 0.06f; // AK accuracy drops when spraying
+        float a = g_ang + ((rand()%2000)/1000.0f - 1.0f) * spread;
+        hitscan(a, w->dmg);
+    }
+
+    if (g_mag[g_weapon] <= 0 && !g_reloading) {
+        reload();
+    }
 }
 
 // ---------------- логика ----------------
@@ -435,17 +512,19 @@ static void update(float dt){
     if (g_pad.buttons & SCE_CTRL_START) sceKernelExitProcess(0);
     if (g_pad.buttons & SCE_CTRL_SELECT) loadLevel();
 
-    if (g_pad.buttons & SCE_CTRL_LEFT){
-        if (!(g_pad.buttons & SCE_CTRL_RIGHT)){
-            g_weapon = (g_weapon + 2) % 3;
-            triggerSound(700.0f, 0.05f, 0, 950.0f, 0.3f);
-        }
-        while (sceCtrlPeekBufferPositive(0, &g_pad, 1) && (g_pad.buttons & SCE_CTRL_LEFT)) {}
-    }
-    if (g_pad.buttons & SCE_CTRL_RIGHT){
-        g_weapon = (g_weapon + 1) % 3;
+    if (g_pad.buttons & SCE_CTRL_LEFT && !(g_prevButtons & SCE_CTRL_LEFT)){
+        g_weapon = (g_weapon + 2) % 3;
+        g_reloading = 0; g_reloadTimer = 0;
         triggerSound(700.0f, 0.05f, 0, 950.0f, 0.3f);
-        while (sceCtrlPeekBufferPositive(0, &g_pad, 1) && (g_pad.buttons & SCE_CTRL_RIGHT)) {}
+    }
+    if (g_pad.buttons & SCE_CTRL_RIGHT && !(g_prevButtons & SCE_CTRL_RIGHT)){
+        g_weapon = (g_weapon + 1) % 3;
+        g_reloading = 0; g_reloadTimer = 0;
+        triggerSound(700.0f, 0.05f, 0, 950.0f, 0.3f);
+    }
+    
+    if (g_pad.buttons & SCE_CTRL_DOWN && !(g_prevButtons & SCE_CTRL_DOWN)){
+        reload();
     }
 
     // поворот
@@ -458,6 +537,13 @@ static void update(float dt){
     float str =  ((int)g_pad.lx - 128) / 128.0f;
     if (fabsf(fwd) < 0.15f) fwd = 0;
     if (fabsf(str) < 0.15f) str = 0;
+
+    float speed = sqrtf(fwd*fwd + str*str);
+    if (speed > 0.1f) {
+        g_gunBob += dt * 15.0f;
+    } else {
+        g_gunBob += dt * 2.0f;
+    }
 
     float spd = 3.0f * dt;
     if (g_dashT > 0){
@@ -480,30 +566,84 @@ static void update(float dt){
         triggerSound(300.0f, 0.18f, 0, 760.0f, 0.35f);
     }
 
-    if (g_pad.buttons & SCE_CTRL_RTRIGGER) shoot();
+    // Стрельба
+    int justPressedR = (g_pad.buttons & SCE_CTRL_RTRIGGER) && !(g_prevButtons & SCE_CTRL_RTRIGGER);
+    if (g_weapons[g_weapon].autoFire) {
+        if (g_pad.buttons & SCE_CTRL_RTRIGGER) shoot();
+    } else {
+        if (justPressedR) shoot();
+    }
+
     if (g_pad.buttons & SCE_CTRL_SQUARE)   editWall(0);
     if (g_pad.buttons & SCE_CTRL_TRIANGLE) editWall(1);
 
     if (g_shootCd > 0)   g_shootCd   -= dt;
     if (g_flash > 0)     g_flash     -= dt;
     if (g_hurtFlash > 0) g_hurtFlash -= dt;
+    if (g_recoil > 0)    g_recoil    -= dt * 20.0f;
 
-    // враги
-    float enemySpd = 1.0f + 0.2f * g_level + 0.15f * g_loop;
+    if (g_reloading) {
+        g_reloadTimer -= dt;
+        if (g_reloadTimer <= 0) {
+            g_reloading = 0;
+            g_mag[g_weapon] = g_weapons[g_weapon].magSize;
+            triggerSound(1200.0f, 0.05f, 0, 1000.0f, 0.4f);
+        }
+    }
+
+    // враги (Умный ИИ)
+    float enemySpd = 1.2f + 0.15f * g_level + 0.1f * g_loop;
     int aliveCount = 0;
     for (int i = 0; i < MAX_ENEMIES; i++){
         if (!g_enemies[i].alive) continue;
         aliveCount++;
-        float ex = g_px - g_enemies[i].x, ey = g_py - g_enemies[i].y;
+        Enemy *e = &g_enemies[i];
+        float ex = g_px - e->x, ey = g_py - e->y;
         float dist = sqrtf(ex*ex + ey*ey);
-        if (dist > 0.2f){
+
+        int wt, sd; float wx;
+        float wallD = castRay(atan2f(ey, ex), &wt, &sd, &wx);
+        e->los = (wallD > dist - 0.2f);
+
+        if (e->los && dist < 8.0f) {
+            // Атака и стрейф
+            e->attackCd -= dt;
+            if (e->attackCd <= 0) {
+                e->attackCd = 1.5f + (rand()%100)/100.0f;
+                g_hp -= 12.0f;
+                g_hurtFlash = 0.2f;
+                triggerSound(0.0f, 0.1f, 1, 0.0f, 0.4f); // звук выстрела врага
+            }
+            // Стрейф в стороны
+            e->strafeTimer -= dt;
+            if (e->strafeTimer <= 0) {
+                e->strafeTimer = 1.0f + (rand()%100)/100.0f;
+                e->strafeDir = (rand()%2 == 0) ? 1.0f : -1.0f;
+            }
+            float strafeAng = atan2f(ey, ex) + (M_PI/2.0f) * e->strafeDir;
+            float mx2 = cosf(strafeAng) * enemySpd * 0.7f * dt;
+            float my2 = sinf(strafeAng) * enemySpd * 0.7f * dt;
+            if (!isWall((int)(e->x + mx2), (int)e->y)) e->x += mx2;
+            if (!isWall((int)e->x, (int)(e->y + my2))) e->y += my2;
+
+            // Пятится, если слишком близко
+            if (dist < 2.5f) {
+                float mx3 = -ex / dist * enemySpd * dt;
+                float my3 = -ey / dist * enemySpd * dt;
+                if (!isWall((int)(e->x + mx3), (int)e->y)) e->x += mx3;
+                if (!isWall((int)e->x, (int)(e->y + my3))) e->y += my3;
+            }
+        } else {
+            // Преследование
             float step = enemySpd * dt;
-            float mx2 = ex / dist * step, my2 = ey / dist * step;
-            if (!isWall((int)(g_enemies[i].x + mx2), (int)g_enemies[i].y)) g_enemies[i].x += mx2;
-            if (!isWall((int)g_enemies[i].x, (int)(g_enemies[i].y + my2))) g_enemies[i].y += my2;
+            float mx2 = ex / dist * step;
+            float my2 = ey / dist * step;
+            if (!isWall((int)(e->x + mx2), (int)e->y)) e->x += mx2;
+            if (!isWall((int)e->x, (int)(e->y + my2))) e->y += my2;
         }
-        if (dist < 1.1f){
-            g_hp -= 22.0f * dt;
+
+        if (dist < 1.1f && e->los){
+            g_hp -= 15.0f * dt;
             g_hurtFlash = 0.15f;
         }
     }
@@ -526,6 +666,8 @@ static void update(float dt){
         triggerSound(300.0f, 0.5f, 0, 60.0f, 0.6f);
         loadLevel();
     }
+
+    g_prevButtons = g_pad.buttons;
 }
 
 // ---------------- отрисовка ----------------
@@ -555,9 +697,70 @@ static void drawEnemy(const Enemy *e){
                           RGBA8((int)(220*fog), (int)(180*fog), (int)(150*fog), 255));
     vita2d_draw_rectangle((int)(sx - w*0.2f),  (int)(top + h*0.12f), (int)(w*0.12f), (int)(h*0.08f), RGBA8(0,0,0,255));
     vita2d_draw_rectangle((int)(sx + w*0.08f), (int)(top + h*0.12f), (int)(w*0.12f), (int)(h*0.08f), RGBA8(0,0,0,255));
+    
+    // Глаза светятся красным, если видят игрока
+    if (e->los) {
+        vita2d_draw_rectangle((int)(sx - w*0.2f),  (int)(top + h*0.12f), (int)(w*0.12f), (int)(h*0.08f), RGBA8(255,0,0,255));
+        vita2d_draw_rectangle((int)(sx + w*0.08f), (int)(top + h*0.12f), (int)(w*0.12f), (int)(h*0.08f), RGBA8(255,0,0,255));
+    }
+
     float hpw = w * clampf(e->hp / 100.0f, 0, 1);
     vita2d_draw_rectangle((int)(sx - w/2), (int)(top - 6), (int)w, 3, RGBA8(60,60,60,255));
     vita2d_draw_rectangle((int)(sx - w/2), (int)(top - 6), (int)hpw, 3, RGBA8(60,220,60,255));
+}
+
+static void drawWeapon(void){
+    int cx = SCREEN_W/2;
+    int cy = SCREEN_H;
+
+    float bobX = sinf(g_gunBob) * 6.0f;
+    float bobY = cosf(g_gunBob * 2.0f) * 4.0f;
+    float rx = g_recoil * 6.0f;
+    float ry = g_recoil * 12.0f;
+
+    int offsetX = cx + 80 + bobX + rx;
+    int offsetY = cy + bobY + ry;
+
+    if (g_reloading) {
+        offsetY += 120;
+    }
+
+    if (g_weapon == 0) {
+        // PISTOL
+        vita2d_draw_rectangle(offsetX - 30, offsetY - 160, 40, 100, RGBA8(50,50,55,255));
+        vita2d_draw_rectangle(offsetX - 20, offsetY - 180, 20, 20, RGBA8(40,40,45,255));
+        vita2d_draw_rectangle(offsetX - 25, offsetY - 60, 30, 80, RGBA8(80,50,30,255));
+        vita2d_draw_rectangle(offsetX - 15, offsetY - 30, 20, 40, RGBA8(200,160,130,255));
+        if (g_flash > 0) {
+            vita2d_draw_rectangle(offsetX - 20, offsetY - 200, 20, 30, RGBA8(255,230,100,255));
+            vita2d_draw_rectangle(offsetX - 30, offsetY - 190, 40, 10, RGBA8(255,200,50,255));
+        }
+    } else if (g_weapon == 1) {
+        // AK-47
+        vita2d_draw_rectangle(offsetX - 70, offsetY - 40, 60, 70, RGBA8(90,60,30,255));
+        vita2d_draw_rectangle(offsetX - 10, offsetY - 120, 60, 60, RGBA8(50,50,55,255));
+        vita2d_draw_rectangle(offsetX + 50, offsetY - 140, 40, 30, RGBA8(120,70,30,255));
+        vita2d_draw_rectangle(offsetX + 90, offsetY - 130, 50, 15, RGBA8(40,40,40,255));
+        vita2d_draw_rectangle(offsetX - 5, offsetY - 60, 25, 60, RGBA8(70,40,20,255));
+        vita2d_draw_rectangle(offsetX - 30, offsetY - 60, 20, 60, RGBA8(40,40,40,255));
+        vita2d_draw_rectangle(offsetX + 20, offsetY - 80, 30, 40, RGBA8(200,160,130,255));
+        if (g_flash > 0) {
+            vita2d_draw_rectangle(offsetX + 140, offsetY - 145, 30, 45, RGBA8(255,230,100,255));
+            vita2d_draw_rectangle(offsetX + 130, offsetY - 130, 50, 15, RGBA8(255,200,50,255));
+        }
+    } else {
+        // SHOTGUN
+        vita2d_draw_rectangle(offsetX - 60, offsetY - 50, 50, 80, RGBA8(60,40,20,255));
+        vita2d_draw_rectangle(offsetX - 10, offsetY - 100, 50, 50, RGBA8(50,50,55,255));
+        vita2d_draw_rectangle(offsetX + 40, offsetY - 120, 70, 30, RGBA8(80,80,85,255));
+        vita2d_draw_rectangle(offsetX + 40, offsetY - 100, 70, 15, RGBA8(60,60,60,255));
+        vita2d_draw_rectangle(offsetX - 20, offsetY - 60, 20, 60, RGBA8(60,40,20,255));
+        vita2d_draw_rectangle(offsetX + 15, offsetY - 80, 30, 40, RGBA8(200,160,130,255));
+        if (g_flash > 0) {
+            vita2d_draw_rectangle(offsetX + 110, offsetY - 135, 40, 60, RGBA8(255,230,100,255));
+            vita2d_draw_rectangle(offsetX + 100, offsetY - 120, 60, 20, RGBA8(255,200,50,255));
+        }
+    }
 }
 
 static void render(void){
@@ -587,12 +790,8 @@ static void render(void){
         drawEnemy(&g_enemies[i]);
     }
 
-    // пистолет
-    vita2d_draw_rectangle(SCREEN_W/2 + 30, SCREEN_H - 120, 70, 120, RGBA8(45,45,50,255));
-    vita2d_draw_rectangle(SCREEN_W/2 + 40, SCREEN_H - 140, 30, 40, RGBA8(35,35,40,255));
-    if (g_flash > 0)
-        vita2d_draw_rectangle(SCREEN_W/2 + 30, SCREEN_H - 180, 80, 45,
-                              RGBA8(255, 230 - (g_weapon==2?60:0), 100, 255));
+    // 3D оружие
+    drawWeapon();
 
     // прицел
     int cx = SCREEN_W/2, cy = SCREEN_H/2;
@@ -614,7 +813,7 @@ static void render(void){
     }
     vita2d_draw_rectangle(8 + (int)g_px*cs, 8 + (int)g_py*cs, 4, 4, RGBA8(255,255,0,255));
 
-    // выбор оружия (3 слота снизу слева)
+    // слоты оружия снизу слева
     for (int i = 0; i < 3; i++){
         int bx = 10 + i * 74, by = SCREEN_H - 62;
         if (i == g_weapon) vita2d_draw_rectangle(bx - 2, by - 2, 70, 24, RGBA8(255,255,255,255));
@@ -622,6 +821,10 @@ static void render(void){
                     : (i == 1) ? RGBA8(70,130,240,255)
                                : RGBA8(230,80,50,255);
         vita2d_draw_rectangle(bx, by, 66, 20, col);
+        if (g_font) {
+            const char *wname = (i == 0) ? "PST" : (i == 1) ? "AK" : "SG";
+            vita2d_pgf_draw_text(g_font, bx + 5, by + 15, RGBA8(0,0,0,255), 1.0f, wname);
+        }
     }
 
     // HP
@@ -629,6 +832,22 @@ static void render(void){
     int hpw = (int)(200 * clampf(g_hp/100.0f, 0, 1));
     unsigned hpc = (g_hp > 40) ? RGBA8(60,200,70,255) : RGBA8(220,60,50,255);
     vita2d_draw_rectangle(10, SCREEN_H - 32, hpw, 12, hpc);
+
+    if (g_font) {
+        char hpStr[32];
+        sprintf(hpStr, "HP: %d", (int)g_hp);
+        vita2d_pgf_draw_text(g_font, 15, SCREEN_H - 20, RGBA8(255,255,255,255), 1.0f, hpStr);
+
+        // UI Патронов
+        char ammoStr[32];
+        if (g_reloading) {
+            sprintf(ammoStr, "RELOADING...");
+        } else {
+            sprintf(ammoStr, "%d / INF", g_mag[g_weapon]);
+        }
+        vita2d_pgf_draw_text(g_font, SCREEN_W - 200, SCREEN_H - 40, RGBA8(255,255,255,255), 1.0f, ammoStr);
+        vita2d_pgf_draw_text(g_font, SCREEN_W - 200, SCREEN_H - 70, RGBA8(200,200,200,255), 1.0f, g_weapons[g_weapon].name);
+    }
 
     // индикатор уровней (справа сверху)
     for (int i = 0; i < 3; i++){
@@ -658,10 +877,11 @@ int main(void){
     vita2d_set_clear_color(RGBA8(0,0,0,255));
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
 
+    g_font = vita2d_load_default_pgf();
+
     initTextures();
     loadLevel();
 
-    // звуковой поток в отдельном потоке
     SceUID th = sceKernelCreateThread("audio", audioThread, 0x10000100, 0x10000, 0, 0, NULL);
     if (th >= 0) sceKernelStartThread(th, 0, NULL);
 
