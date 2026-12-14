@@ -1,6 +1,5 @@
 // ============================================================
-//  SANDBOX SHOOTER TRUE 3D v3.10 — Procedural AK-47 Embedded
-//  Настоящий 3D-движок (OpenGL), встроенная модель оружия
+//  SANDBOX SHOOTER TRUE 3D v3.11 — Fixed UI Rendering
 // ============================================================
 #include <stdio.h>
 #include <stdlib.h>
@@ -151,41 +150,34 @@ void loadOBJ(const char *filename, Model3D *model) {
     fclose(file);
 }
 
-// Встроенная 3D-модель АК-47 (если OBJ не найден)
 void drawBox(float x, float y, float z, float w, float h, float d, float r, float g, float b) {
     glColor3f(r, g, b);
     glBegin(GL_QUADS);
-    glVertex3f(x-w, y-h, z+d); glVertex3f(x+w, y-h, z+d); glVertex3f(x+w, y+h, z+d); glVertex3f(x-w, y+h, z+d); // Front
-    glVertex3f(x-w, y-h, z-d); glVertex3f(x-w, y+h, z-d); glVertex3f(x+w, y+h, z-d); glVertex3f(x+w, y-h, z-d); // Back
-    glVertex3f(x-w, y+h, z-d); glVertex3f(x-w, y+h, z+d); glVertex3f(x+w, y+h, z+d); glVertex3f(x+w, y+h, z-d); // Top
-    glVertex3f(x-w, y-h, z-d); glVertex3f(x+w, y-h, z-d); glVertex3f(x+w, y-h, z+d); glVertex3f(x-w, y-h, z+d); // Bottom
-    glVertex3f(x-w, y-h, z-d); glVertex3f(x-w, y-h, z+d); glVertex3f(x-w, y+h, z+d); glVertex3f(x-w, y+h, z-d); // Left
-    glVertex3f(x+w, y-h, z-d); glVertex3f(x+w, y+h, z-d); glVertex3f(x+w, y+h, z+d); glVertex3f(x+w, y-h, z+d); // Right
+    glVertex3f(x-w, y-h, z+d); glVertex3f(x+w, y-h, z+d); glVertex3f(x+w, y+h, z+d); glVertex3f(x-w, y+h, z+d);
+    glVertex3f(x-w, y-h, z-d); glVertex3f(x-w, y+h, z-d); glVertex3f(x+w, y+h, z-d); glVertex3f(x+w, y-h, z-d);
+    glVertex3f(x-w, y+h, z-d); glVertex3f(x-w, y+h, z+d); glVertex3f(x+w, y+h, z+d); glVertex3f(x+w, y+h, z-d);
+    glVertex3f(x-w, y-h, z-d); glVertex3f(x+w, y-h, z-d); glVertex3f(x+w, y-h, z+d); glVertex3f(x-w, y-h, z+d);
+    glVertex3f(x-w, y-h, z-d); glVertex3f(x-w, y-h, z+d); glVertex3f(x-w, y+h, z+d); glVertex3f(x-w, y+h, z-d);
+    glVertex3f(x+w, y-h, z-d); glVertex3f(x+w, y+h, z-d); glVertex3f(x+w, y+h, z+d); glVertex3f(x+w, y-h, z+d);
     glEnd();
 }
 
 void drawProceduralAK47() {
-    // Ствол (Металл)
-    drawBox(0.0f, 0.02f, -0.5f, 0.015f, 0.015f, 0.2f, 0.1f, 0.1f, 0.1f);
-    // Основа (Металл)
-    drawBox(0.0f, 0.0f, 0.0f, 0.05f, 0.06f, 0.3f, 0.2f, 0.2f, 0.25f);
-    // Деревянное цевье
-    drawBox(0.0f, 0.0f, -0.25f, 0.06f, 0.05f, 0.15f, 0.6f, 0.3f, 0.1f);
-    // Деревянный приклад
-    drawBox(0.0f, -0.05f, 0.35f, 0.04f, 0.05f, 0.2f, 0.6f, 0.3f, 0.1f);
+    drawBox(0.0f, 0.02f, -0.5f, 0.015f, 0.015f, 0.2f, 0.1f, 0.1f, 0.1f); // Ствол
+    drawBox(0.0f, 0.0f, 0.0f, 0.05f, 0.06f, 0.3f, 0.2f, 0.2f, 0.25f);    // Основа
+    drawBox(0.0f, 0.0f, -0.25f, 0.06f, 0.05f, 0.15f, 0.6f, 0.3f, 0.1f);  // Дерево
+    drawBox(0.0f, -0.05f, 0.35f, 0.04f, 0.05f, 0.2f, 0.6f, 0.3f, 0.1f);  // Приклад
     
-    // Рукоять (наклон)
     glPushMatrix();
     glTranslatef(0.0f, -0.1f, 0.1f);
     glRotatef(-20, 1, 0, 0);
-    drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.08f, 0.03f, 0.6f, 0.3f, 0.1f);
+    drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.08f, 0.03f, 0.6f, 0.3f, 0.1f); // Рукоять
     glPopMatrix();
     
-    // Магазин (наклон)
     glPushMatrix();
     glTranslatef(0.0f, -0.15f, -0.05f);
     glRotatef(15, 1, 0, 0);
-    drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.1f, 0.05f, 0.15f, 0.15f, 0.15f);
+    drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.1f, 0.05f, 0.15f, 0.15f, 0.15f); // Магазин
     glPopMatrix();
 }
 
@@ -346,8 +338,8 @@ static void update(float dt){
     g_prevButtons = g_pad.buttons;
 }
 
-// ---------------- Главный Рендер (OpenGL) ----------------
-static void render(void) {
+// ---------------- Главный Рендер (OpenGL 3D) ----------------
+static void render3D(void) {
     glClearColor(0.15f, 0.2f, 0.3f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -414,14 +406,9 @@ static void render(void) {
         }
         glEnd();
     } else {
-        // Встроенная модель АК-47
-        if (g_weapon == 1) {
-            drawProceduralAK47();
-        } else if (g_weapon == 0) {
-            drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.08f, 0.1f, 0.2f, 0.2f, 0.2f); // Пистолет
-        } else {
-            drawBox(0.0f, 0.0f, 0.0f, 0.04f, 0.04f, 0.25f, 0.3f, 0.15f, 0.05f); // Дробовик
-        }
+        if (g_weapon == 1) drawProceduralAK47();
+        else if (g_weapon == 0) drawBox(0.0f, 0.0f, 0.0f, 0.03f, 0.08f, 0.1f, 0.2f, 0.2f, 0.2f);
+        else drawBox(0.0f, 0.0f, 0.0f, 0.04f, 0.04f, 0.25f, 0.3f, 0.15f, 0.05f);
     }
 
     if (g_flash > 0) {
@@ -433,12 +420,24 @@ static void render(void) {
         glVertex3f(0.1f,  0.1f, 0.0f); glVertex3f(-0.1f,  0.1f, 0.0f);
         glEnd();
     }
-
-    vglSwapBuffers(GL_FALSE);
 }
 
-static void drawUI() {
-    vglStartRendering();
+// ---------------- 2D UI (Прицел и Урон) ----------------
+static void drawUI(void) {
+    // Переключаем матрицы в 2D режим (Ортографическая проекция)
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(0, SCREEN_W, SCREEN_H, 0, -1, 1);
+    
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    
+    // Отключаем 3D-эффекты для интерфейса
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_CULL_FACE);
+
+    // Прицел
     glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     glBegin(GL_QUADS);
     glVertex2f(SCREEN_W/2 - 12, SCREEN_H/2 - 1); glVertex2f(SCREEN_W/2 + 12, SCREEN_H/2 - 1);
@@ -447,6 +446,7 @@ static void drawUI() {
     glVertex2f(SCREEN_W/2 + 1, SCREEN_H/2 + 12); glVertex2f(SCREEN_W/2 - 1, SCREEN_H/2 + 12);
     glEnd();
 
+    // Красная рамка урона
     if (g_hurtFlash > 0) {
         glColor4f(1.0f, 0.0f, 0.0f, g_hurtFlash * 3.0f);
         glBegin(GL_QUADS);
@@ -454,7 +454,6 @@ static void drawUI() {
         glVertex2f(SCREEN_W, SCREEN_H); glVertex2f(0, SCREEN_H);
         glEnd();
     }
-    vglEndRendering();
 }
 
 int main(void){
@@ -463,7 +462,6 @@ int main(void){
     glViewport(0, 0, SCREEN_W, SCREEN_H);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
 
-    // Пытаемся загрузить модель с карты памяти (если пользователь скинул)
     loadOBJ("ux0:data/ak47.obj", &g_gunModel);
     loadLevel();
 
@@ -478,8 +476,11 @@ int main(void){
         last = now;
 
         update(dt);
-        render();
-        drawUI();
+        
+        render3D();     // 1. Рисуем 3D мир и оружие
+        drawUI();       // 2. Рисуем 2D прицел поверх
+        
+        vglSwapBuffers(GL_FALSE); // 3. Показываем готовый кадр (только ОДИН раз в конце!)
     }
     return 0;
 }
