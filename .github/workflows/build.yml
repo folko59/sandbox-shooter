@@ -19,7 +19,29 @@ jobs:
         run: |
           export VITASDK=/usr/local/vitasdk
           export PATH=$VITASDK/bin:$PATH
+          
+          # Устанавливаем компилятор шейдеров
           vdpm vitaShaRK || true
+          
+          # Ищем библиотеку (она может называться libshark.a или libvitaShaRK.a)
+          SHARK_LIB=$(find /usr/local/vitasdk -name "libshark.a" -o -name "libvitaShaRK.a" | head -n 1)
+          
+          if [ -n "$SHARK_LIB" ]; then
+              echo "Found library: $SHARK_LIB"
+              # Создаем символическую ссылку в стандартной папке lib
+              ln -sf "$SHARK_LIB" /usr/local/vitasdk/arm-vita-eabi/lib/libshark.a
+          else
+              echo "Library not found! Building from source..."
+              git clone --depth=1 https://github.com/vitasdk/vitaShaRK.git /tmp/vitaShaRK
+              cd /tmp/vitaShaRK
+              mkdir build && cd build
+              cmake -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake ..
+              make -j4
+              make install
+              cd $GITHUB_WORKSPACE
+          fi
+          
+          # Собираем игру
           chmod +x build.sh
           ./build.sh
 
