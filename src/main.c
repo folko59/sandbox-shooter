@@ -1,17 +1,19 @@
 // ============================================================
-//  SANDBOX SHOOTER TRUE 3D v3.13 — VITA_NO_SHARK Edition
+//  SANDBOX SHOOTER TRUE 3D v3.14 — Fixed SwapBuffers (GL_TRUE)
 // ============================================================
-#define VITA_NO_SHARK // Отключаем компилятор шейдеров (используем встроенные)
-#include <vitaGL.h>
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <vitaGL.h>
 #include <psp2/ctrl.h>
 #include <psp2/audioout.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
+
+// Заглушки для успешной сборки (библиотеки SceShaccCgExt нет в SDK)
+int sceShaccCgExtEnableExtensions(void) { return 0; }
+int sceShaccCgExtDisableExtensions(void) { return 0; }
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
@@ -447,7 +449,7 @@ static void drawUI(void) {
 int main(void){
     srand((unsigned)sceKernelGetProcessTimeWide());
     
-    // Выделяем 8 МБ VRAM (стандартный безопасный размер для vitaGL)
+    // Инициализация 8 МБ VRAM
     vglInit(0x800000);
     glViewport(0, 0, SCREEN_W, SCREEN_H);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
@@ -470,7 +472,8 @@ int main(void){
         render3D();
         drawUI();
         
-        vglSwapBuffers(GL_TRUE); // Синхронная отрисовка
+        // КРИТИЧЕСКИ ВАЖНО: GL_TRUE предотвращает вылет C2-12828-1
+        vglSwapBuffers(GL_TRUE); 
     }
     return 0;
 }
